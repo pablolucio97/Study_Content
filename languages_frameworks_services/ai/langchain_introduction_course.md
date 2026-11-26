@@ -514,6 +514,132 @@ const result = await agent.invoke({
 });
 ```
 
+## Runtime
+
+LangChain’s createAgent runs on LangGraph’s runtime under the hood. LangGraph exposes a Runtime object with the following information:
+
+- Context: static information like user id, db connections, or other dependencies for an agent invocation
+- Store: a BaseStore instance used for long-term memory
+- Stream writer: an object used for streaming information via the "custom" stream mode
+- Execution info: identity and retry information for the current execution (thread ID, run ID, attempt number)
+- Server info: server-specific metadata when running on LangSmith Agent Server (assistant ID, graph ID, authenticated user).
+
+When creating an agent with createAgent, you can specify a contextSchema to define the structure of the context stored in the agent Runtime. Example: 
+
+```ts
+import * as z from "zod";
+import { createAgent } from "langchain";
+
+const contextSchema = z.object({
+  userName: z.string(),
+});
+
+const agent = createAgent({
+  model: "gpt-6.1-sol",
+  tools: [
+    /* ... */
+  ],
+  contextSchema,
+});
+
+const result = await agent.invoke(
+  { messages: [{ role: "user", content: "What's my name?" }] },
+  { context: { userName: "John Smith" } }
+);
+```
+
+You can access runtime data inside a middleware or a tool by using the context provided during the agent invocation. This allows you to utilize information such as user-specific details or database connections dynamically while processing requests.
+
+Inside a tool example:
+```typescript
+import * as z from "zod";
+import { tool } from "langchain";
+import { type ToolRuntime } from "@langchain/core/tools";
+
+const contextSchema = z.object({
+  userName: z.string(),
+});
+
+const fetchUserEmailPreferences = tool(
+  async (_, runtime: ToolRuntime<any, typeof contextSchema>) => {
+    const userName = runtime.context?.userName;
+    if (!userName) {
+      throw new Error("userName is required");
+    }
+
+    let preferences = "The user prefers you to write a brief and polite email.";
+    if (runtime.store) {
+      const memory = await runtime.store?.get(["users"], userName);
+      if (memory) {
+        preferences = memory.value.preferences;
+      }
+    }
+    return preferences;
+  },
+  {
+    name: "fetch_user_email_preferences",
+    description: "Fetch the user's email preferences.",
+    schema: z.object({}),
+  }
+);
+```
+
+Inside a middleware example:
+
+```typescript
+import * as z from "zod";
+import { createAgent, createMiddleware, SystemMessage } from "langchain";
+
+const contextSchema = z.object({
+  userName: z.string(),
+});
+
+// Dynamic prompt middleware
+const dynamicPromptMiddleware = createMiddleware({
+  name: "DynamicPrompt",
+  contextSchema,
+  beforeModel: (state, runtime) => {
+    const userName = runtime.context?.userName;
+    if (!userName) {
+      throw new Error("userName is required");
+    }
+
+    const systemMsg = `You are a helpful assistant. Address the user as ${userName}.`;
+    return {
+      messages: [new SystemMessage(systemMsg), ...state.messages],
+    };
+  },
+});
+
+// Logging middleware
+const loggingMiddleware = createMiddleware({
+  name: "Logging",
+  contextSchema,
+  beforeModel: (state, runtime) => {
+    console.log(`Processing request for user: ${runtime.context?.userName}`);
+    return;
+  },
+  afterModel: (state, runtime) => {
+    console.log(`Completed request for user: ${runtime.context?.userName}`);
+    return;
+  },
+});
+
+const agent = createAgent({
+  model: "gpt-6.1-sol",
+  tools: [
+    /* ... */
+  ],
+  middleware: [dynamicPromptMiddleware, loggingMiddleware],
+  contextSchema,
+});
+
+const result = await agent.invoke(
+  { messages: [{ role: "user", content: "What's my name?" }] },
+  { context: { userName: "John Smith" } }
+);
+```
+
 
 ## Concepts differences
 
@@ -541,3 +667,5 @@ const checkpointer = PostgresSaver.fromConnString(DB_URI);
 - Use "before agent" guardrail to validate requests once at the start of each invocation.
 - Use "after agent" guardrail to validate or modify responses after the agent has processed the request.
 - Its possible combining buit-in and custom guardrails to create more robust validation and control mechanisms for the same agent.
+
+
