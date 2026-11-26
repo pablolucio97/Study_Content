@@ -361,6 +361,160 @@ const createMessageLimitMiddleware = (maxMessages: number = 50) => {
 };
 ```
 
+### Guardrails
+
+Guardrails in LangChain are mechanisms to enforce constraints and rules on the behavior of language models. They help ensure that the model's outputs adhere to specific guidelines, improving safety, reliability, and consistency in applications. Guardrails can be used to restrict certain types of content, enforce formatting rules, or validate responses against predefined criteria.
+
+Built-in guardrails. Built-in guardrails are used through middlewares in LangChain:
+- HumanInTheLoop: Ensures that certain decisions or outputs are reviewed and approved by a human before being finalized. This guardrail is useful for high-stakes scenarios where human oversight is necessary to maintain safety and accuracy.
+- PII Detection: Identifies and handles personally identifiable information (PII) in user inputs or model outputs. This guardrail helps protect sensitive data by applying strategies such as redaction, masking, hashing, or blocking. Built-in strategies for handling PII include:
+
+| Strategy |	Description	| Example |
+|---------|---------------|---------|
+| redact	| Replace with [REDACTED_{PII_TYPE}]	| [REDACTED_EMAIL] |
+| mask	| Partially obscure (e.g., last 4 digits)	| ****-****-****-1234 |
+| hash	| Replace with deterministic hash	| a8f5f167... |
+| block	| Raise exception when detected	| Error thrown |
+
+#### PII Detection guardrail usage example:
+
+```ts
+import { createAgent, piiMiddleware } from "langchain";
+
+const agent = createAgent({
+  model: "gpt-6.1-sol",
+  tools: [customerServiceTool, emailTool],
+  middleware: [
+    // Redact emails in user input before sending to model
+    piiMiddleware("email", {
+      strategy: "redact",
+      applyToInput: true,
+    }),
+    // Mask credit cards in user input
+    piiMiddleware("credit_card", {
+      strategy: "mask",
+      applyToInput: true,
+    }),
+    // Block API keys - raise error if detected
+    piiMiddleware("api_key", {
+      detector: /sk-[a-zA-Z0-9]{32}/,
+      strategy: "block",
+      applyToInput: true,
+    }),
+  ],
+});
+
+// When user provides PII, it will be handled according to the strategy
+const result = await agent.invoke({
+  messages: [{
+    role: "user",
+    content: "My email is john.doe@example.com and card is 5105-1051-0510-5100"
+  }]
+});
+```
+
+#### Human in the Loop guardrail usage example:
+
+```ts
+import { createAgent, humanInTheLoopMiddleware } from "langchain";
+import { MemorySaver, Command } from "@langchain/langgraph";
+
+const agent = createAgent({
+  model: "gpt-6.1-sol",
+  tools: [searchTool, sendEmailTool, deleteDatabaseTool],
+  middleware: [
+    humanInTheLoopMiddleware({
+      interruptOn: {
+        // Require approval for sensitive operations
+        send_email: { allowAccept: true, allowEdit: true, allowRespond: true },
+        delete_database: { allowAccept: true, allowEdit: true, allowRespond: true },
+        // Auto-approve safe operations
+        search: false,
+      }
+    }),
+  ],
+  checkpointer: new MemorySaver(),
+});
+
+// Human-in-the-loop requires a thread ID for persistence
+const config = { configurable: { thread_id: "some_id" } };
+
+// Agent will pause and wait for approval before executing sensitive tools
+let result = await agent.invoke(
+  { messages: [{ role: "user", content: "Send an email to the team" }] },
+  config
+);
+
+result = await agent.invoke(
+  new Command({ resume: { decisions: [{ type: "approve" }] } }),
+  config  // Same thread ID to resume the paused conversation
+);
+```
+
+#### Custom guardrail usage example:
+
+```ts
+import { createMiddleware, AIMessage } from "langchain";
+
+const contentFilterMiddleware = (bannedKeywords: string[]) => {
+  const keywords = bannedKeywords.map(kw => kw.toLowerCase());
+
+  return createMiddleware({
+    name: "ContentFilterMiddleware",
+    beforeAgent: {
+      hook: (state) => {
+        // Get the first user message
+        if (!state.messages || state.messages.length === 0) {
+          return;
+        }
+
+        const firstMessage = state.messages[0];
+        if (firstMessage._getType() !== "human") {
+          return;
+        }
+
+        const content = firstMessage.content.toString().toLowerCase();
+
+        // Check for banned keywords
+        for (const keyword of keywords) {
+          if (content.includes(keyword)) {
+            // Block execution before any processing
+            return {
+              messages: [
+                new AIMessage(
+                  "I cannot process requests containing inappropriate content. Please rephrase your request."
+                )
+              ],
+              jumpTo: "end",
+            };
+          }
+        }
+
+        return;
+      },
+      canJumpTo: ['end']
+    }
+  });
+};
+
+// Use the custom guardrail
+import { createAgent } from "langchain";
+
+const agent = createAgent({
+  model: "gpt-6.1-sol",
+  tools: [searchTool, calculatorTool],
+  middleware: [
+    contentFilterMiddleware(["hack", "exploit", "malware"]),
+  ],
+});
+
+// This request will be blocked before any processing
+const result = await agent.invoke({
+  messages: [{ role: "user", content: "How do I hack into a database?" }]
+});
+```
+
+
 ## Concepts differences
 
 ### Difference between using a SDK and LangChain
@@ -384,3 +538,6 @@ const checkpointer = PostgresSaver.fromConnString(DB_URI);
 ```
 - Properly managing memory can significantly enhance the user experience by allowing the agent to remember important details and maintain coherent conversations over time.
 - Use streaming responses when possible to provide real-time feedback to users and improve the perceived responsiveness of your application.
+- Use "before agent" guardrail to validate requests once at the start of each invocation.
+- Use "after agent" guardrail to validate or modify responses after the agent has processed the request.
+- Its possible combining buit-in and custom guardrails to create more robust validation and control mechanisms for the same agent.
