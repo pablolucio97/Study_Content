@@ -651,6 +651,36 @@ When using a standard SDK to interact with language models, developers typically
 
 In summary, `state` is temporary and tied to a single execution, while `MemorySaver` provides a way to retain information across multiple executions, supporting long-term memory in LangChain applications. Comparing to a React application it would be similar to the difference between component state, which is ephemeral and tied to the lifecycle of a component, and a persistent storage solution like localStorage or a global state management system that retains data across component mounts and unmounts.
 
+## Using MCP Adapters on LangChain
+
+To use MCP Adapters in LangChain, you need to install the `@langchain/mcp-adapters` package and configure it to connect to your MCP server. This allows your LangChain agents to leverage tools provided by the MCP ecosystem.
+
+Example usage:
+```ts
+import { MCPAdapter } from "@langchain/mcp-adapters";
+import { createAgent } from "langchain";
+
+async function main(server: string) {
+  const adapter = new MCPAdapter({
+    servers: { weather: { url: server } },
+    headers: { "Authorization": `Bearer ${process.env.MCP_API_KEY}` }
+  });
+
+  try {
+    // Discover the server's tools, then hand them to the agent like any other
+    // LangChain tools. Keep the adapter open while the agent calls its tools.
+    const tools = await adapter.listTools();
+    const agent = createAgent({ model: "claude-sonnet-5", tools });
+
+    await agent.invoke({
+      messages: [{ role: "user", content: "What is the forecast for Oslo?" }],
+    });
+  } finally {
+    await adapter.close();
+  }
+}
+```
+
 ## General tips
 
 - Tools are more powerful when combined with memory, as they can leverage both short-term and long-term context to provide more accurate and context-aware responses.
@@ -667,5 +697,12 @@ const checkpointer = PostgresSaver.fromConnString(DB_URI);
 - Use "before agent" guardrail to validate requests once at the start of each invocation.
 - Use "after agent" guardrail to validate or modify responses after the agent has processed the request.
 - Its possible combining buit-in and custom guardrails to create more robust validation and control mechanisms for the same agent.
+- To build consistent and reliable agents, we need to pass the correct context and ensure that all required information is available at each invocation. These informations are accessible through middleware and context schemas.
+- How you define and select tools directly impacts whether the model can complete tasks effectively. Always describe the purpose, inputs, and expected outputs of each tool to ensure the agent can utilize them correctly.
+- You can use different models and tools based on the specific requirements of each task, allowing for more flexible and efficient agent behavior.
+- Use schema definitions to validate and structure the output for your agents.
+- Use MCPAdapter from "@langchain/mcp-adapters" to integrate with the third MCP tools and use @modelcontextprotocol/sdk lib to create your own custom MCP server and tools.
+- At connecting to MCP tools, its possible connecting to multiple MCP servers simultaneously, allowing the agent to leverage a diverse set of tools and capabilities from different sources.
+- Always close a MCP connection properly to release resources and avoid potential memory leaks or connection issues every time you finish using it through finally blocks.
 
 
