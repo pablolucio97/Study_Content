@@ -681,6 +681,101 @@ async function main(server: string) {
 }
 ```
 
+## Creating Multi-Agent Systems
+
+When a single agent has too many tools or tasks require specialized knowledge, it can be beneficial to create a multi-agent system. In such systems, a central orchestrator agent (Main Agent) coordinates and communicates with subagents, ensuring proper task delegation and aggregation of results.
+
+A typical multi-agent system involves:
+- Main Agent: Orchestrates the overall workflow, decides which subagent to call, and aggregates results.
+- Subagents: Specialized agents that handle specific tasks or domains, providing focused expertise.
+
+Example structure:
+```
+User request
+└── Main Agent
+    ├── Subagent A   ⇄  (task sent, result returned)
+    ├── Subagent B   ⇄  (task sent, result returned)
+    ├── Subagent C   ⇄  (task sent, result returned)
+    └── Response     →  (final output to the user)
+```
+Example of usage:
+```
+User: "Buy coffee"
+└── Main Agent  [Call 1]
+    ├── coffee_subagent()
+    │   └── Coffee Subagent  [Call 2]
+    │       ├── buy_coffee()
+    │       │   └── buy_coffee tool
+    │       │       └── returns: Done
+    │       └── [Call 3]
+    │           └── returns: "Bought coffee"
+    └── [Call 4]
+        └── returns to User: "I bought coffee for you"
+```
+
+### Main agent
+
+The main agent is responsible for coordinating the overall workflow, delegating tasks to subagents, and aggregating their results. It acts as the central orchestrator in a multi-agent system, ensuring that each subagent performs its designated task and that the final response is coherent and complete.
+
+### Subagents
+
+Subagents are specialized agents that handle specific tasks delegated by the main agent. Each subagent is responsible for executing its assigned task and returning the results to the main agent. Subagents are invoked via tools. Use the subagents pattern when you have multiple distinct domains (e.g., calendar, email, CRM, database) to ensure modularity and separation of concerns.
+
+Subagent execution can be synchronous (blocking) or asynchronous (background). Your choice depends on whether the main agent needs the result to continue. By default, subagent calls are synchronous: the main agent waits for each subagent to complete before continuing. Basic subagents implementation example:
+
+```ts
+import { createAgent, tool } from "langchain";
+import { z } from "zod";
+
+const weatherAgent = createAgent({ model: "google:gemini-4-hydrogen", tools: [getWeatherTool] });
+const exchangeAgent = createAgent({ model: "google:gemini-4-hydrogen", tools: [getDollarExchangeTool] });
+
+const getWeatherTool = tool(
+  async ({ location }) => {
+    const result = await weatherAgent.invoke({
+      messages: [{ role: "user", content: location }]
+    });
+    return result.messages.at(-1)?.content;
+  },
+  {
+    name: "get_weather",
+    description: "Get the weather for a specific location",
+    schema: z.object({ location: z.string() })
+  }
+);
+
+const getDollarExchangeTool = tool(
+  async ({ currency }) => {
+    const result = await exchangeAgent.invoke({
+      messages: [{ role: "user", content: currency }]
+    });
+    return result.messages.at(-1)?.content;
+  },
+  {
+    name: "get_dollar_exchange",
+    description: "Get the exchange rate for a specific currency against the dollar",
+    schema: z.object({ currency: z.string() })
+  }
+);
+
+const mainAgent = createAgent({ model: "google:gemini-4-hydrogen", tools: [callResearchAgent] });
+
+let result = await mainAgent.invoke(
+  {
+    messages: [
+      { role: "user", content: "What's the weather in San Francisco?" },
+    ],
+  },
+  config,
+);
+
+// A follow-up turn on the same conversation: reuse the same thread_id to keep history
+result = await mainAgent.invoke(
+  { messages: [{ role: "user", content: "What is the weather in San Francisco tomorrow?" }] },
+  config,
+);
+```
+
 ## General tips
 
 - Tools are more powerful when combined with memory, as they can leverage both short-term and long-term context to provide more accurate and context-aware responses.
@@ -704,5 +799,10 @@ const checkpointer = PostgresSaver.fromConnString(DB_URI);
 - Use MCPAdapter from "@langchain/mcp-adapters" to integrate with the third MCP tools and use @modelcontextprotocol/sdk lib to create your own custom MCP server and tools.
 - At connecting to MCP tools, its possible connecting to multiple MCP servers simultaneously, allowing the agent to leverage a diverse set of tools and capabilities from different sources.
 - Always close a MCP connection properly to release resources and avoid potential memory leaks or connection issues every time you finish using it through finally blocks.
+- Create Multi-agent systems when a single agent has too many tools, has too many third-party integrations, or makes poor decisions about which to use or when tasks require specialized knowledge with extensive context.
+- At working with multi-agent systems, ensure proper coordination and communication between agents to avoid conflicts and redundant actions. Use a central orchestrator agent (Main Agent) that will be used to call the subagents as needed and return the aggregated results to the user.
+- Subagents return results to the main agent, not the user.
+- You can use interrupts within a subagent to pause execution and gather user input. This is useful when a subagent needs clarification or approval before proceeding.
+- Always customize the information that the main agent receives back from subagents so it can make good decisions based on relevant and structured data.
 
 
