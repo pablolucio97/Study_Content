@@ -776,6 +776,433 @@ result = await mainAgent.invoke(
 );
 ```
 
+### Handling subagents handoffs
+
+Use handoffs when responsibility for an ongoing conversation needs to move to a different agent or conversational state/stage. Each stage can have its own system prompt, available tools and transition conditions. LangChain recommends implementing this through a single agent with middleware that dynamically changes its configuration based on the current state. Handoff tools navigate between agent nodes using Command.PARENT to specify which node to execute next.
+
+
+```ts
+import {
+  createAgent,
+  createMiddleware,
+  tool,
+  ToolMessage,
+  type ToolRuntime,
+} from "langchain";
+
+import {
+  Command,
+  MemorySaver,
+  StateSchema,
+} from "@langchain/langgraph";
+
+import { z } from "zod";
+
+const model = "google:gemini-4-hydrogen";
+
+// ==================================================
+// 1. SUPPORT STATE
+// ==================================================
+
+const SupportState = new StateSchema({
+  currentStep: z
+    .enum(["identification", "diagnosis", "resolution"])
+    .default("identification"),
+
+  customerId: z.string().optional(),
+  problem: z.string().optional(),
+  resolved: z.boolean().default(false),
+});
+
+// ==================================================
+// 2. SUPPORT TOOLS
+// ==================================================
+
+const identifyCustomer = tool(
+  async (
+    { customerId },
+    runtime: ToolRuntime<typeof SupportState.State>
+  ) => {
+    return new Command({
+      update: {
+        customerId,
+        currentStep: "diagnosis",
+        messages: [
+          new ToolMessage({
+            content: "Customer ID recorded.",
+            tool_call_id: runtime.toolCallId,
+          }),
+        ],
+      },
+    });
+  },
+  {
+    name: "identify_customer",
+    description: "Record the customer's ID and proceed to diagnosis.",
+    schema: z.object({
+      customerId: z.string(),
+    }),
+  }
+);
+
+const diagnoseProblem = tool(
+  async (
+    { problem },
+    runtime: ToolRuntime<typeof SupportState.State>
+  ) => {
+    return new Command({
+      update: {
+        problem,
+        currentStep: "resolution",
+        messages: [
+          new ToolMessage({
+            content: "Problem recorded. Proceed to resolution.",
+            tool_call_id: runtime.toolCallId,
+          }),
+        ],
+      },
+    });
+  },
+  {
+    name: "diagnose_problem",
+    description: "Record the identified customer problem.",
+    schema: z.object({
+      problem: z.string(),
+    }),
+  }
+);
+
+const resolveProblem = tool(
+  async (
+    { solution },
+    runtime: ToolRuntime<typeof SupportState.State>
+  ) => {
+    return new Command({
+      update: {
+        resolved: true,
+        messages: [
+          new ToolMessage({
+            content: `Solution recorded: ${solution}`,
+            tool_call_id: runtime.toolCallId,
+          }),
+        ],
+      },
+    });
+  },
+  {
+    name: "resolve_problem",
+    description: "Record the resolution after the customer confirms it worked.",
+    schema: z.object({
+      solution: z.string(),
+    }),
+  }
+);
+
+// ==================================================
+// 3. SUPPORT MIDDLEWARE (HANDOFFS)
+// ==================================================
+
+const supportMiddleware = createMiddleware({
+  name: "SupportWorkflow",
+  stateSchema: SupportState,
+
+  wrapModelCall: async (request, handler) => {
+    const {
+      currentStep,
+      customerId,
+      problem,
+      resolved,
+    } = request.state;
+
+    const configs = {
+      identification: {
+        prompt: `
+          You are a customer support specialist.
+          Collect the customer's ID before proceeding.
+          Once collected, call identify_customer.
+        `,
+        tools: [identifyCustomer],
+      },
+
+      diagnosis: {
+        prompt: `
+          You are a technical support specialist.
+          Customer ID: ${customerId}.
+
+          Ask questions to identify the customer's problem.
+          Once identified, call diagnose_problem.
+        `,
+        tools: [diagnoseProblem],
+      },
+
+      resolution: {
+        prompt: `
+          You are a technical support specialist.
+          Customer ID: ${customerId}.
+          Problem: ${problem}.
+
+          Propose a solution.
+          Ask the customer whether the solution worked.
+          Only call resolve_problem after customer confirmation.
+        `,
+        tools: [resolveProblem],
+      },
+    };
+
+    const config = configs[currentStep ?? "identification"];
+
+    return handler({
+      ...request,
+      systemPrompt: resolved
+        ? "Summarize the completed support request."
+        : config.prompt,
+      tools: resolved ? [] : config.tools,
+    });
+  },
+});
+
+// ==================================================
+// 4. CREATE SUBAGENTS
+// ==================================================
+
+const supportAgent = createAgent({
+  model,
+  tools: [
+    identifyCustomer,
+    diagnoseProblem,
+    resolveProblem,
+  ],
+  middleware: [supportMiddleware],
+  checkpointer: new MemorySaver(),
+});
+
+const salesAgent = createAgent({
+  model,
+  systemPrompt: `
+    You are a sales specialist.
+    Help customers with products, pricing, and commercial requests.
+  `,
+  tools: [],
+});
+
+const financeAgent = createAgent({
+  model,
+  systemPrompt: `
+    You are a financial specialist.
+    Help customers with payments, invoices, and billing questions.
+  `,
+  tools: [],
+});
+
+// ==================================================
+// 5. SUPERVISOR CONTEXT
+// ==================================================
+
+const SupervisorContext = z.object({
+  conversationId: z.string(),
+});
+
+// ==================================================
+// 6. SUBAGENT DELEGATION TOOLS
+// ==================================================
+
+const callSalesAgent = tool(
+  async ({ request }) => {
+    const result = await salesAgent.invoke({
+      messages: [
+        { role: "user", content: request },
+      ],
+    });
+
+    return result.messages.at(-1)?.text ?? "";
+  },
+  {
+    name: "call_sales_agent",
+    description: "Delegate sales-related requests to the Sales Agent.",
+    schema: z.object({
+      request: z.string(),
+    }),
+  }
+);
+
+const callFinanceAgent = tool(
+  async ({ request }) => {
+    const result = await financeAgent.invoke({
+      messages: [
+        { role: "user", content: request },
+      ],
+    });
+
+    return result.messages.at(-1)?.text ?? "";
+  },
+  {
+    name: "call_finance_agent",
+    description: "Delegate financial requests to the Finance Agent.",
+    schema: z.object({
+      request: z.string(),
+    }),
+  }
+);
+
+const callSupportAgent = tool(
+  async ({ request }, runtime: ToolRuntime) => {
+    const { conversationId } = SupervisorContext.parse(
+      runtime.context
+    );
+
+    const result = await supportAgent.invoke(
+      {
+        messages: [
+          { role: "user", content: request },
+        ],
+      },
+      {
+        configurable: {
+          thread_id: `${conversationId}:support`,
+        },
+      }
+    );
+
+    return JSON.stringify({
+      message: result.messages.at(-1)?.text,
+      currentStep: result.currentStep,
+      resolved: result.resolved,
+    });
+  },
+  {
+    name: "call_support_agent",
+    description: `
+      Delegate technical support requests to the Support Agent.
+      Use this tool to continue ongoing support cases.
+    `,
+    schema: z.object({
+      request: z.string(),
+    }),
+  }
+);
+
+// ==================================================
+// 7. SUPERVISOR AGENT
+// ==================================================
+
+const supervisorAgent = createAgent({
+  model,
+
+  systemPrompt: `
+    You are a supervisor responsible for coordinating
+    three specialized agents.
+
+    Available agents:
+
+    - Sales Agent: products, pricing, and commercial requests.
+    - Finance Agent: payments, invoices, and billing.
+    - Support Agent: technical problems and customer support.
+
+    Rules:
+
+    1. Delegate requests to the appropriate agent.
+    2. Provide each subagent with relevant context.
+    3. When the Support Agent returns resolved: false,
+       route subsequent support-related replies back to it.
+    4. Relay questions from subagents to the user.
+    5. Coordinate multiple subagents when necessary.
+    6. Never invent tool results.
+    7. After receiving a subagent's response, return the
+       relevant answer or question to the user.
+  `,
+
+  tools: [
+    callSalesAgent,
+    callFinanceAgent,
+    callSupportAgent,
+  ],
+
+  contextSchema: SupervisorContext,
+  checkpointer: new MemorySaver(),
+});
+
+// ==================================================
+// 8. CONVERSATION CONFIGURATION
+// ==================================================
+
+const config = {
+  configurable: {
+    thread_id: "conversation-123",
+  },
+  context: {
+    conversationId: "conversation-123",
+  },
+};
+
+// ==================================================
+// 9. USAGE
+// ==================================================
+
+// First interaction (identification)
+
+let result = await supervisorAgent.invoke(
+  {
+    messages: [
+      {
+        role: "user",
+        content: "I cannot access my account.",
+      },
+    ],
+  },
+  config
+);
+
+console.log(result.messages.at(-1)?.text);
+
+// Second interaction (transition to diagnosis)
+
+result = await supervisorAgent.invoke(
+  {
+    messages: [
+      {
+        role: "user",
+        content: "My customer ID is 456.",
+      },
+    ],
+  },
+  config
+);
+
+console.log(result.messages.at(-1)?.text);
+
+// Third interaction (transition to resolution)
+
+result = await supervisorAgent.invoke(
+  {
+    messages: [
+      {
+        role: "user",
+        content: "I receive an invalid password error.",
+      },
+    ],
+  },
+  config
+);
+
+console.log(result.messages.at(-1)?.text);
+
+// Fourth interaction (customer confirms resolution)
+
+result = await supervisorAgent.invoke(
+  {
+    messages: [
+      {
+        role: "user",
+        content: "I reset my password and it worked.",
+      },
+    ],
+  },
+  config
+);
+
+console.log(result.messages.at(-1)?.text);
+```
+
 ## General tips
 
 - Tools are more powerful when combined with memory, as they can leverage both short-term and long-term context to provide more accurate and context-aware responses.
@@ -804,5 +1231,5 @@ const checkpointer = PostgresSaver.fromConnString(DB_URI);
 - Subagents return results to the main agent, not the user.
 - You can use interrupts within a subagent to pause execution and gather user input. This is useful when a subagent needs clarification or approval before proceeding.
 - Always customize the information that the main agent receives back from subagents so it can make good decisions based on relevant and structured data.
-
-
+- Always use ToolMesage at doing the handoff between subagents and the main agent to ensure structured and consistent communication.
+- Subgraph handoffs require careful context engineering (getting this wrong and agents will receive malformed conversation history), so prefer using single-agent middleware (where message history flows naturally).
