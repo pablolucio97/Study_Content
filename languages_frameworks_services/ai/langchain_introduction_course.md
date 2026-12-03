@@ -1203,6 +1203,79 @@ result = await supervisorAgent.invoke(
 console.log(result.messages.at(-1)?.text);
 ```
 
+### Using skills on agents/subagents
+
+Skills can be used to extend the capabilities of agents and subagents by providing predefined sets of tools and behaviors. When designing agents, consider which skills are relevant for each stage of the conversation and how they can be integrated to enhance the agent's performance.
+
+```ts
+import { tool, createAgent } from "langchain";
+import { readFile } from "node:fs/promises";
+import { z } from "zod";
+
+const skillsDirectory = new URL("./skills/", import.meta.url);
+
+const loadSkill = tool(
+  async ({ skillName }) => {
+    const skillPath = new URL(
+      `${skillName}/SKILL.md`,
+      skillsDirectory
+    );
+
+    return await readFile(skillPath, "utf-8");
+  },
+  {
+    name: "load_skill",
+
+    description: `
+      Load specialized instructions for a task.
+
+      Available skills:
+      - write-sql: Write and optimize SQL queries.
+      - review-legal-doc: Review legal documents.
+
+      Returns the complete skill instructions.
+    `,
+
+    schema: z.object({
+      skillName: z.enum([
+        "write-sql",
+        "review-legal-doc",
+      ]),
+    }),
+  }
+);
+
+const agent = createAgent({
+  model: "gpt-6.1-sol",
+
+  tools: [loadSkill],
+
+  systemPrompt: `
+    You are a helpful assistant with specialized skills.
+
+    Before performing a specialized task:
+
+    1. Identify the appropriate skill.
+    2. Call load_skill to retrieve its instructions.
+    3. Follow the instructions provided by the skill.
+    4. Execute the requested task.
+
+    You may load multiple skills when necessary.
+  `,
+});
+
+const result = await agent.invoke({
+  messages: [
+    {
+      role: "user",
+      content: "Write a PostgreSQL query to find customers with more than 10 orders.",
+    },
+  ],
+});
+
+console.log(result.messages.at(-1)?.text);
+```
+
 ## General tips
 
 - Tools are more powerful when combined with memory, as they can leverage both short-term and long-term context to provide more accurate and context-aware responses.
@@ -1233,3 +1306,5 @@ const checkpointer = PostgresSaver.fromConnString(DB_URI);
 - Always customize the information that the main agent receives back from subagents so it can make good decisions based on relevant and structured data.
 - Always use ToolMesage at doing the handoff between subagents and the main agent to ensure structured and consistent communication.
 - Subgraph handoffs require careful context engineering (getting this wrong and agents will receive malformed conversation history), so prefer using single-agent middleware (where message history flows naturally).
+- Use the skills pattern when you want a single agent with many possible specializations, allowing it to dynamically load and apply the appropriate skill for each task.
+- Combine progressive disclosure with state management to register new tools as skills load. For example, loading a “database_admin” skill could both add specialized context and register database-specific tools (backup, restore, migrate).
