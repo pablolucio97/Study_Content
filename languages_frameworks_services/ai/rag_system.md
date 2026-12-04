@@ -9,7 +9,8 @@ RAG combines **retrieval** (fetching external data) and **generation** (creating
 ## Key Components in RAG
 
 1. **Embeding model**  
-   - Is a model that user external resource documents (text, PDFs, databases) to be splited into small chunks, chunking (like paragraphs in a text), and transformed into embeddings (numerical vectors).  
+   - Is a model that uses external resource documents (text, PDFs, databases) to be splited into small chunks, chunking (like paragraphs in a text), and transformed into embeddings (numerical vectors).  
+   - When using large files, first load the documents using appropriate document loaders and then use text splitters to automatically generate meaningful chunks.
    - These embeddings are stored in a vectorial database (PineCone, QDrant, Vespa, Chroma and so on) with metadata and links to the original content.
 
 2. **Retrieval**  
@@ -26,14 +27,40 @@ RAG combines **retrieval** (fetching external data) and **generation** (creating
 
 5. **Source Attribution (optional)**  
    - The model or system can return the sources of the retrieved information, increasing transparency and reliability.
+  
+6. **Chunk**
+   - Chunking is the process of breaking down large documents into smaller, manageable pieces (chunks) to facilitate embedding and retrieval.
+  
+7. **Text Splitter**
+   - The process of dividing large text documents into smaller, meaningful chunks to facilitate embedding and retrieval. It's generally done by a text splitter tool or library like for example LangChain's `TextSplitter`.
+  
+8. **Embedding**
+   - The process of converting chunks into numerical vectors (embeddings) that capture semantic meaning.
+  
+9. **Vector Database**
+   - The chunks are stored in a vector database along with their embeddings and metadata.
+   - This allows for efficient similarity search when retrieving relevant information for a user query.
 
-## RAG Architecture
-The RAG archiecture is basicaly based on the flow below:
-1. A souce data (database, document, site, audio, and so on) is converted into chunks and stored to a vectorial database connected to a LLM.
-2. User do a question.
-3. The LLM embeds the user question transforming it into a numeric vector, compares this vector with similar vectors present on the vectorial database, mounts a new numeric vector containing the user response, generates an embeding and reply user.
+## RAG Ingestion Flow
 
-## Deploying RAG systems to production to be consumed as API
+Knowledge Sources → Document Loaders → Text Splitters → Chunks → Embeddings → Vector Store
+
+| Step	Component	Responsibility |
+|------|-----------|------------------|
+| 1	| Knowledge Sources	| Provide raw knowledge from PDFs, Markdown files, websites or databases. |
+| 2	| Document Loaders	| Load and convert content into Document instances containing pageContent and metadata. |
+| 3	| Text Splitters	| Divide large documents into smaller, meaningful segments. |
+| 4	| Chunks	| Represent individual units of knowledge with their corresponding metadata. |
+| 5	| Embedding Model	| Convert each chunk's content into a numerical vector representing its semantic meaning. |
+| 6	| Vector Store	| Store embeddings, text content and metadata for subsequent similarity searches. |
+
+## RAG Usage
+The RAG usage in practice is basically based on the flow below:
+1. A source data (database, document, site, audio, and so on) is converted into chunks and stored to a vectorial database connected to a LLM.
+2. User asks a question.
+3. The LLM embeds the user question transforming it into a numeric vector, compares this vector with similar vectors present on the vectorial database, mounts a new numeric vector containing the user response, generates an embedding and replies to the user.
+
+## Deploying RAG systems to production to be consumed as API using Python
 
 1. Create your RAG through Jupyter Notebook using .ipynb files.
 2. Activate the venv running the command `source /your_machine_venv_path/.venv/bin/activate`
