@@ -1408,6 +1408,149 @@ const result = await supportAgent.invoke({
 console.log(result.messages.at(-1)?.text);
 ```
 
+## Using PostgresStore for handle long-term memory
+
+To handle long-term memory for user-specific information, its recommeded to use the `PostgresStore` to persist and retrieve user data across different sessions. This allows the agent to remember user preferences and other relevant information over time. 
+
+In the example below, we demonstrate how to save and retrieve user information using the `PostgresStore` with a LangChain agent.
+
+```ts
+import { z } from "zod";
+import { createAgent, tool, type ToolRuntime } from "langchain";
+import { PostgresStore } from "@langchain/langgraph-checkpoint-postgres/store";
+
+// 1. Initialize PostgreSQL store
+
+const store = PostgresStore.fromConnString(
+  process.env.POSTGRES_URI!
+);
+
+await store.setup();
+
+// 2. Define runtime context
+
+const contextSchema = z.object({
+  userId: z.string(),
+});
+
+type Runtime = ToolRuntime<
+  unknown,
+  z.infer<typeof contextSchema>
+>;
+
+// 3. Define user data schema
+
+const userInfoSchema = z.object({
+  name: z.string(),
+  language: z.string(),
+});
+
+// 4. Write user information
+
+const saveUserInfo = tool(
+  async (userInfo, runtime: Runtime) => {
+    const { userId } = runtime.context;
+
+    await runtime.store.put(
+      ["users"], // Namespace
+      userId,    // Key
+      userInfo   // Value
+    );
+
+    return "User information successfully saved.";
+  },
+  {
+    name: "save_user_info",
+    description: "Save the user's name and preferred language.",
+    schema: userInfoSchema,
+  }
+);
+
+// 5. Read user information
+
+const getUserInfo = tool(
+  async (_, runtime: Runtime) => {
+    const { userId } = runtime.context;
+
+    const userInfo = await runtime.store.get(
+      ["users"],
+      userId
+    );
+
+    return userInfo
+      ? JSON.stringify(userInfo.value)
+      : "No user information found.";
+  },
+  {
+    name: "get_user_info",
+    description: "Retrieve the current user's saved information.",
+    schema: z.object({}),
+  }
+);
+
+// 6. Create agent
+
+const agent = createAgent({
+  model: "openai:gpt-6.1-sol",
+
+  tools: [saveUserInfo, getUserInfo],
+
+  contextSchema,
+
+  store,
+
+  systemPrompt: `
+    You are a personal assistant.
+
+    - Use save_user_info when the user asks you to remember
+      their name and preferred language.
+    - Use get_user_info when the user asks about their
+      previously saved information.
+    - Never invent user information.
+  `,
+});
+
+// 7. Define invocation context
+
+const config = {
+  context: {
+    userId: "user_123",
+  },
+};
+
+// 8. Save information
+
+const saveResult = await agent.invoke(
+  {
+    messages: [
+      {
+        role: "user",
+        content: "Remember that my name is Pablo and my preferred language is Portuguese.",
+      },
+    ],
+  },
+  config
+);
+
+console.log(saveResult.messages.at(-1)?.text);
+
+// 9. Retrieve information in a separate invocation
+
+const readResult = await agent.invoke(
+  {
+    messages: [
+      {
+        role: "user",
+        content: "What is my name and preferred language?",
+      },
+    ],
+  },
+  config
+);
+
+console.log(readResult.messages.at(-1)?.text);
+```
+
 ## General tips
 
 - Tools are more powerful when combined with memory, as they can leverage both short-term and long-term context to provide more accurate and context-aware responses.
@@ -1445,3 +1588,4 @@ const checkpointer = PostgresSaver.fromConnString(DB_URI);
 - Use the Hybrid RAG architecture when you want to combine the strengths of both 2-Step RAG and Agentic RAG, allowing for efficient retrieval while still enabling agentic reasoning and decision-making based on the retrieved context.
 - When building a RAG system, represent each meaningful unit of knowledge as a Document instance, storing its actual content in pageContent and its source information in metadata. For structured content such as FAQs, each question-and-answer pair can be a separate document. 
 - When using large files at building a RAG system, first load the documents using appropriate document loaders and then use text splitters to automatically generate meaningful chunks.
+- Always pass tools, stores, and whatever other dependencies are required to the agents and subagents explicitly, ensuring that each component has access to the resources it needs to function correctly. Example: If you need to use Postgres Store, create the instance and pass to the agent or subagent using ´createAgent´ instance that requires it.
