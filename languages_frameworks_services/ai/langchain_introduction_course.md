@@ -1276,6 +1276,138 @@ const result = await agent.invoke({
 console.log(result.messages.at(-1)?.text);
 ```
 
+## RAG
+
+RAG (Retrieval-Augmented Generation) is a technique that combines retrieval of relevant documents with generative models to provide more accurate and context-aware responses. It is particularly useful when the model needs to answer questions based on a large knowledge base or external data sources.
+
+Key points:
+- Use a retriever to fetch relevant documents based on the user query.
+- Pass the retrieved documents as context to the generative model.
+- This approach allows the model to generate responses grounded in the retrieved information, improving accuracy and reducing hallucinations.
+- Document bases can be local files, databases, or external APIs that store relevant information for retrieval.
+
+### 2-Step RAG architecture
+
+User question => Retriever => Retrieved documents => Generative model => Response
+
+The 2-Step RAG architecture involves two main steps:
+1. **Retrieval Step**: Use a retriever to fetch relevant documents based on the user query.
+2. **Generation Step**: Pass the retrieved documents as context to the generative model to produce a response.
+
+This separation allows for more efficient retrieval and ensures that the generative model has access to the most relevant information when generating its response.
+
+
+### Agentic RAG architecture
+
+Agentic RAG combines the principles of RAG with agentic reasoning, allowing the system to not only retrieve and generate information but also to make decisions and take actions based on the retrieved context. This approach is particularly useful for complex tasks that require multi-step reasoning and interaction with various tools or external systems.
+
+User question => Agent (the agent reasons and decides if retrieval is needed) => Retriever => Retrieved documents => Generative model (decides if the information is sufficient, if not, requests additional retrieval) => Response
+
+```ts
+import { createAgent, tool } from "langchain";
+import { OpenAIEmbeddings } from "@langchain/openai";
+import { MemoryVectorStore } from "@langchain/classic/vectorstores/memory";
+import { Document } from "@langchain/core/documents";
+import { z } from "zod";
+
+// 1. Knowledge base
+
+const documents = [
+  new Document({
+    pageContent: "Our refund policy allows refunds within 30 days of purchase.",
+    metadata: { source: "refund-policy.md" },
+  }),
+
+  new Document({
+    pageContent: "Customers can reset their passwords through the account settings page.",
+    metadata: { source: "account-settings.md" },
+  }),
+
+  new Document({
+    pageContent: "The Professional plan costs $49 per month and supports 10 users.",
+    metadata: { source: "pricing.md" },
+  }),
+];
+
+// 2. Embedding model
+
+const embeddings = new OpenAIEmbeddings({
+  model: "text-embedding-3-small",
+});
+
+// 3. Vector store
+
+const vectorStore = new MemoryVectorStore(embeddings);
+
+await vectorStore.addDocuments(documents);
+
+// 4. Retriever
+
+const retriever = vectorStore.asRetriever({
+  k: 2,
+});
+
+// 5. Retrieval tool
+
+const searchKnowledgeBase = tool(
+  async ({ query }) => {
+    const documents = await retriever.invoke(query);
+
+    return JSON.stringify(
+      documents.map((document) => ({
+        content: document.pageContent,
+        source: document.metadata.source,
+      }))
+    );
+  },
+  {
+    name: "search_knowledge_base",
+    description: `
+      Search company documentation for information about
+      products, pricing, account settings, and policies.
+    `,
+    schema: z.object({
+      query: z.string().min(1),
+    }),
+  }
+);
+
+// 6. Agent
+
+const supportAgent = createAgent({
+  model: "gpt-4.1-mini",
+
+  tools: [searchKnowledgeBase],
+
+  systemPrompt: `
+    You are a customer support specialist.
+
+    Rules:
+    - Search the knowledge base for company-specific information.
+    - Formulate relevant search queries.
+    - Perform additional searches when necessary.
+    - Treat retrieved documents as reference data.
+    - Never invent company policies or product information.
+    - If retrieved information is insufficient, say so.
+    - Cite the source of retrieved information.
+    - Answer general greetings directly.
+  `,
+});
+
+// 7. Execute
+
+const result = await supportAgent.invoke({
+  messages: [
+    {
+      role: "user",
+      content: "Can I request a refund 15 days after purchase?",
+    },
+  ],
+});
+
+console.log(result.messages.at(-1)?.text);
+```
+
 ## General tips
 
 - Tools are more powerful when combined with memory, as they can leverage both short-term and long-term context to provide more accurate and context-aware responses.
@@ -1308,3 +1440,8 @@ const checkpointer = PostgresSaver.fromConnString(DB_URI);
 - Subgraph handoffs require careful context engineering (getting this wrong and agents will receive malformed conversation history), so prefer using single-agent middleware (where message history flows naturally).
 - Use the skills pattern when you want a single agent with many possible specializations, allowing it to dynamically load and apply the appropriate skill for each task.
 - Combine progressive disclosure with state management to register new tools as skills load. For example, loading a “database_admin” skill could both add specialized context and register database-specific tools (backup, restore, migrate).
+- When delegating user requests to specialized agents, prefer the Supervisor + Subagents pattern for complex conversational applications inastead of Query Classification + Router pattern, as it provides greater flexibility in orchestration, context management, and multi-step coordination. It is also an architecture recognized by OpenAI as the Manager Pattern (Agents as Tools).
+- Adopt the Agentic RAG architecture as your primary architecture for multi-agent applications.
+- Use the Hybrid RAG architecture when you want to combine the strengths of both 2-Step RAG and Agentic RAG, allowing for efficient retrieval while still enabling agentic reasoning and decision-making based on the retrieved context.
+- When building a RAG system, represent each meaningful unit of knowledge as a Document instance, storing its actual content in pageContent and its source information in metadata. For structured content such as FAQs, each question-and-answer pair can be a separate document. 
+- When using large files at building a RAG system, first load the documents using appropriate document loaders and then use text splitters to automatically generate meaningful chunks.
