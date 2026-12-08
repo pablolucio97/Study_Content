@@ -1551,6 +1551,93 @@ const readResult = await agent.invoke(
 console.log(readResult.messages.at(-1)?.text);
 ```
 
+## Working with tests in Langchain
+
+### Unit tests
+
+- Unit tests should focus on testing individual components of your Langchain agents, such as tools, memory management, and guardrails, in isolation.
+- Mock external dependencies and inputs to ensure that tests are deterministic and do not rely on external services.
+
+Test example:
+
+```ts
+import { agent } from "./agent";
+
+test("should remember user information", async () => {
+  const config = {
+    context: {
+      userId: "user_123",
+    },
+  };
+
+  await agent.invoke(
+    {
+      messages: [
+        {
+          role: "user",
+          content: "Remember that my name is Pablo and my preferred language is Portuguese.",
+        },
+      ],
+    },
+    config
+  );
+
+  const readResult = await agent.invoke(
+    {
+      messages: [
+        {
+          role: "user",
+          content: "What is my name and preferred language?",
+        },
+      ],
+    },
+    config
+  );
+
+  expect(readResult.messages.at(-1)?.text).toContain("Pablo");
+  expect(readResult.messages.at(-1)?.text).toContain("Portuguese");
+});
+```
+
+### Integration tests
+
+- Integration tests should focus on testing the interaction between multiple components of your Langchain agents, such as tools, memory, and guardrails, working together.
+- Use real or realistic external dependencies to ensure that the system behaves correctly in a production-like environment. Configure the real services and api keys to be used appropriately for testing.
+
+Example:
+
+```ts
+test("agent calls weather tool", async () => {
+  const agent = createAgent({ model: "claude-sonnet-4-6", tools: [getWeather] });
+  const result = await agent.invoke({
+    messages: [new HumanMessage("What's the weather in SF?")]
+  });
+
+  const aiMsg = result.messages.find(
+    (m) => AIMessage.isInstance(m) && m.tool_calls?.length
+  );
+  expect(aiMsg).toContainToolCall({ name: "get_weather" });
+  expect(result.messages.at(-1)).toBeAIMessage();
+});
+```
+
+#### Matchers reference:
+
+| Matcher | Description |
+|---------|-------------|
+| toBeHumanMessage(expected?) | Check that the value is a HumanMessage. Optionally match content (string) or fields (object). |
+| toBeAIMessage(expected?) | Check that the value is an AIMessage. Optionally match content or fields. |
+| toBeSystemMessage(expected?) | Check that the value is a SystemMessage. Optionally match content or fields. |
+| toBeToolMessage(expected?) | Check that the value is a ToolMessage. Optionally match content or fields like tool_call_id. |
+| toHaveToolCalls(expected) | Check that an AIMessage has exactly the given tool calls (order-independent). |
+| toHaveToolCallCount(n) | Check that an AIMessage has exactly n tool calls. |
+| toContainToolCall(expected) | Check that an AIMessage contains at least one matching tool call. Supports .not. |
+| toHaveToolMessages(expected) | Check that a message array contains the given ToolMessage instances, in order. |
+| toHaveBeenInterrupted(value?) | Check that a result has an __interrupt__. Optionally match the interrupt value. |
+| toHaveStructuredResponse(expected?) | Check that a result has a structuredResponse. Optionally match specific fields. |
+
+See the [documentation](https://docs.langchain.com/oss/javascript/langchain/test/integration-testing) to understand how to configure and run integrations tests using Vitest.
+
 ## General tips
 
 - Tools are more powerful when combined with memory, as they can leverage both short-term and long-term context to provide more accurate and context-aware responses.
@@ -1589,3 +1676,6 @@ const checkpointer = PostgresSaver.fromConnString(DB_URI);
 - When building a RAG system, represent each meaningful unit of knowledge as a Document instance, storing its actual content in pageContent and its source information in metadata. For structured content such as FAQs, each question-and-answer pair can be a separate document. 
 - When using large files at building a RAG system, first load the documents using appropriate document loaders and then use text splitters to automatically generate meaningful chunks.
 - Always pass tools, stores, and whatever other dependencies are required to the agents and subagents explicitly, ensuring that each component has access to the resources it needs to function correctly. Example: If you need to use Postgres Store, create the instance and pass to the agent or subagent using ´createAgent´ instance that requires it.
+- At working with tests on Langchain, separate the unit from integration tests through file names by using a consistent naming convention, such as `*.unit.test.ts` for unit tests and `*.integration.test.ts` for integration tests.
+- When writting tests for Langchain agents and tools, do not test hard coded strings or values, but test the tool calling names, structured outputs, message types, and the overall behavior of the agent in response to different inputs because AI model responses are not deterministic.
+- Integration tests that call LLM APIs incur real costs. Always use smaller models, mock responses, max output token limits, and limit the number of API calls to reduce expenses during testing. Use 128 or 256 max output tokens whenever possible.
