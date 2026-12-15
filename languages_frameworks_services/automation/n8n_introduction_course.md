@@ -265,6 +265,12 @@ Webhook → Identify user → Load memory → Generate response → Send reply �
 - Use Redis keys to communicate between flows. Example: On a payment flow, you can store the orderId with status "pending", and so when the second flow is called, you can call the second workflow and when the webhook is called, it automaticallys updates the data on Redis.
 - Always create a mind map before start creating the automations. It will help to not loose the logic.
 - Use conditional prompts at configuring conversation agents to dynamically adjust responses based on user inputs or context, and include fallback responses for cases where none of the conditions are met.
+- WhatsApp holds messages for a linked device while it's offline. When Evolution isn't connected, WhatsApp's servers keep a queue of messages addressed to that device. When it reconnects, the server sends the queued messages first, in batches, and waits for Evolution to confirm each batch. So, new messages only arrive after the queue is cleared.
+- Always use community nodes whenever possible to get available a lot of third-party integrations and leverage existing solutions and avoid reinventing the wheel to create third-party integrations, as they are often maintained and updated by the community.
+- Some Google integrations like Google Drive, Google Sheets, and Google Calendar require enabling specific APIs in the Google Cloud Console and obtaining the necessary credentials to authenticate with those APIs. Check [this lecture](https://www.udemy.com/course/n8n-course/learn/lecture/50821997#overview) for guidance.
+- If the workflow executions stops in a specific node, check the node's configuration, input data, and any connected nodes to identify the cause of the failure. Additionally, you can mark the option "Always Output Data" to ensure the node produces output even if it encounters an error.
+- At building agents that will perform complex tasks based on prompt inputs, use Think tool node to enable the agent to plan and reason about its actions before executing them, improving decision-making and overall performance.
+- Use the Structured Output Parser Node to organize and structure your workflow logically, making it easier to understand, maintain, and debug complex automation flows.
 
 ### Human attendence flow
 
