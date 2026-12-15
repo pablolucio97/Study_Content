@@ -56,9 +56,31 @@ Knowledge Sources → Document Loaders → Text Splitters → Chunks → Embeddi
 
 ## RAG Usage
 The RAG usage in practice is basically based on the flow below:
-1. A source data (database, document, site, audio, and so on) is converted into chunks and stored to a vectorial database connected to a LLM.
-2. User asks a question.
-3. The LLM embeds the user question transforming it into a numeric vector, compares this vector with similar vectors present on the vectorial database, mounts a new numeric vector containing the user response, generates an embedding and replies to the user.
+1. Source data is split into chunks. An embedding model converts each chunk into a numeric vector (embedding). The vector database stores the embeddings alongside their original chunks and metadata, or references to them.
+2. The user asks a question.
+3. An embedding model converts the question into a numeric vector.
+4. The vector database retrieves the most similar vectors and their corresponding text chunks.
+5. The original question and retrieved text chunks are sent to the LLM as context.
+6. The LLM generates a natural-language response.
+The vector database typically stores both chunks and embeddings.
+
+The LLM doesn't need to generate a new embedding to answer the user. It generates text using the retrieved context.
+
+## Most used Rag usecases
+
+- Document retrieval and question answering
+- Knowledge base augmentation
+- Customer support automation
+- Personalized content recommendation
+- Semantic search across large datasets
+
+### RAG usage examples by industry
+
+- Healthcare: Medical document retrieval, patient support, and clinical decision support.
+- Finance: Financial document analysis, customer support, and fraud detection.
+- E-commerce: Personalized product recommendations, customer support, and inventory management.
+- Legal: Legal document search, case law retrieval, and contract analysis.
+- Education: Personalized learning, content recommendation, and academic research assistance.
 
 ## Deploying RAG systems to production to be consumed as API using Python
 
