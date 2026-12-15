@@ -20,6 +20,16 @@ Is the programmatic framework or infrastructure that manages the agent's executi
 ### Tool callings
 Tool callings refer to the process by which an AI agent invokes external tools or APIs to perform specific tasks, retrieve information, or extend its capabilities. This allows the agent to leverage external resources and integrate additional functionalities beyond its core modules.
 
+## The difference between an Automation, AI Automation and AI agent 
+
+| Concept | Description |
+|---------|-------------|
+| Automation | A predefined sequence of steps or tasks executed without adaptive decision-making (trigger  action-based). |
+| AI Automation | Automation enhanced with AI capabilities, allowing for some level of adaptive decision-making based on data and context. |
+| AI Agent | An autonomous entity capable of perceiving its environment, making decisions, and taking actions to achieve specific goals, often leveraging LLMs and other modules and empowered by tools. |
+| AI Assistant | A specialized type of AI agent designed to assist users with specific tasks, often through natural language interaction and leveraging LLMs and other modules generally through conversational interfaces. |
+| Multi-Agent System | A system composed of an orchestrator agent coordinating multiple interacting AI agents that collaborate or compete to achieve individual or collective goals. |
+
 ## General tips
 - The difference between an AI Agent and a workflow is that the AI agent can perceive its environment, make decisions, and take actions autonomously, whereas a workflow typically follows a predefined sequence of steps without adaptive decision-making capabilities.
 - Not every task requires an AI agent; some tasks can be efficiently handled by simpler workflows or calling a LLM directly.
