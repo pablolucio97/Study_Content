@@ -100,6 +100,15 @@
 - **Code**: Add custom JavaScript for advanced logic.
 - **Wait**: Pause workflow execution for a defined duration.
 
+## AI Nodes
+- **AI Agent**: Used to integrate AI capabilities within the workflow. Use it when you need to reason and access AI tools for decision-making or automation tasks.
+- **Basic LLM Chain**: Integrate a basic large language model (LLM) chain for text generation, summarization, or other simple tasks that does not needs reasoning within the workflow.
+- **Information Extractor**: Extract specific pieces of information from text using AI models. Use it when you need to parse and retrieve structured data from a regular text within the workflow.
+- **Sentiment Analysis**: Analyze the sentiment of text using AI models. Use it when you need to determine the emotional tone (positive, negative, neutral) of text within the workflow and take appropriate actions based on the sentiment.
+- **Text Classifier**: Classify text into predefined categories using AI models. Use it when you need to automatically categorize text data within the workflow.
+- **Summarization Chain**: Summarize long pieces of text, documents, binary data, or other content using AI models. Use it when you need to condense information into shorter, coherent chunks to generate summaries within the workflow.
+- **Question and Answer Chain**: Use AI models to answer questions based on provided context or knowledge. Use it when you need to generate responses to specific queries within the workflow. Its generally used with a vector database or a knowledge base to provide accurate answers.
+
 ## Running N8N locally with Ngrok
 
 1. Download the n8n official image running the command `docker pull n8nio/n8n`
@@ -271,6 +280,13 @@ Webhook → Identify user → Load memory → Generate response → Send reply �
 - If the workflow executions stops in a specific node, check the node's configuration, input data, and any connected nodes to identify the cause of the failure. Additionally, you can mark the option "Always Output Data" to ensure the node produces output even if it encounters an error.
 - At building agents that will perform complex tasks based on prompt inputs, use Think tool node to enable the agent to plan and reason about its actions before executing them, improving decision-making and overall performance.
 - Use the Structured Output Parser Node to organize and structure your workflow logically, making it easier to understand, maintain, and debug complex automation flows.
+- Your whole automation relies and is based in the agent, so it's crucial creating a solid prompt strategy and ensuring the agent is well-configured to handle the tools it has access to and in the correct order.
+- Use intereative prompting to iteratively refine the agent's responses based on feedback and evolving context. Use the upfront promprting to set the full context when you know exactly what the task is.
+- Turn the option "Automatically passthrough binary images" on the AI Agent node when dealing with binary images to ensure it will be correctly passed through the workflow without being lost or corrupted. With it off you would to paste the binary data manually between nodes, which can be error-prone and cumbersome.
+- Its possible changing the text density using the Summarization Chain node by configuring the chunk size and chunk overlap for the generated summaries.
+- At working with JSON in N8N, use "JSON" global keyword to manipulate and transform data effectively using the Javscript functions available within the workflow nodes, and use "{{$node['NodeName'].json}}" to reference and extract specific nodes as needed.
+- At manipulating JSON data in N8N, always ensure you are referencing the correct node and the correct data type. Check the JSON visually and use the correct operations to access and transform the data as needed (Number(), String(), Array(), Object(), and Boolean()).
+- At working with the Code node, keep in mind that only an array of items can be returned as output. Ensure that your code returns an array of objects, where each object represents an item with its respective JSON data. For example: `return [{ json: { key: 'value' } }];`. You can not return a single object or any other data type directly; it must always be wrapped in an array of items.
 
 ### Human attendence flow
 
