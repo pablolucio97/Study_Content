@@ -246,6 +246,9 @@ Examples:
 - Evaluating customer reviews to identify common complaints or praise.
 - Monitoring social media mentions to track brand reputation over time.
 
+## General tips
+- Use interactive prompting to iteratively refine the agent's responses based on feedback and evolving context. Use the upfront prompting to set the full context when you know exactly what the task is.
+- Use the structured checklist boilerplate to ensure all necessary steps and considerations are addressed systematically: 1. AI role and purpose, 2. Instructions, 3. Tools to  use, 4. Constraints and limitations, 5. Evaluation criteria. 6. Output format (optional).
 
 #ai #concepts
 
