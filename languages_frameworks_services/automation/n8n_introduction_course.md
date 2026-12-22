@@ -204,6 +204,278 @@ MCP is  and it's used to simplify a nodes chain where few nodes executes complex
   };
 ``` 
 
+## n8n JavaScript Extensions - Built-in Functions
+
+A reference to n8n-specific methods, built-in variables, and workflow helpers. Native JavaScript methods and standard Luxon methods are excluded, except where n8n adds a distinct method signature or instance method.
+
+> Custom data transformation methods and global transformation functions are intended for the expression editor. Workflow-specific helpers may also work in the Code node, depending on the execution mode, version, and configuration.
+
+### 1. String
+
+| Method | Description |
+|---|---|
+| `base64Encode()` | Encode text into Base64. |
+| `base64Decode()` | Decode Base64 into text. |
+| `extractDomain()` | Extract a domain from an email or URL. |
+| `extractEmail()` | Find the first email address in text. |
+| `extractUrl()` | Find the first full URL in text. |
+| `extractUrlPath()` | Extract a URL path without its query string or fragment. |
+| `hash(algorithm?)` | Generate a hash using the selected algorithm (MD5 by default). |
+| `isDomain()` | Check whether the text is a domain. |
+| `isEmail()` | Check whether the text is an email address. |
+| `isUrl()` | Check whether the text is a URL. |
+| `isNumeric()` | Check whether the text represents a number. |
+| `isEmpty()` | Check whether the string is empty or missing. |
+| `isNotEmpty()` | Check whether the string contains characters. |
+| `parseJson()` | Parse JSON text; return undefined for invalid JSON. |
+| `quote(mark?)` | Wrap text in quotes and escape internal quotation marks. |
+| `removeMarkdown()` | Strip Markdown formatting and HTML tags. |
+| `removeTags()` | Strip HTML or XML tags. |
+| `replaceSpecialChars()` | Replace special characters with close ASCII equivalents. |
+| `toBoolean()` | Convert text to a boolean; recognizes false, no, and 0 as false. |
+| `toDateTime()` | Parse a supported date string into a Luxon DateTime. |
+| `toJsonString()` | Serialize a string as JSON. |
+| `toNumber()` | Convert numeric text into a number. |
+| `toSentenceCase()` | Capitalize sentences. |
+| `toSnakeCase()` | Convert text into snake_case. |
+| `toTitleCase()` | Convert text into title case. |
+| `urlDecode(allChars?)` | Decode URL-encoded characters. |
+| `urlEncode(allChars?)` | Encode characters for use in URLs. |
+
+[Official String documentation](https://docs.n8n.io/code/builtin/data-transformation-functions/strings/)
+
+### 2. Array
+
+| Method | Description |
+|---|---|
+| `append(...items)` | Append elements and return the resulting array. |
+| `average()` | Calculate the arithmetic mean of numeric elements. |
+| `chunk(size)` | Partition an array into smaller arrays. |
+| `compact()` | Remove null, undefined, and empty strings. |
+| `difference(otherArray)` | Find elements absent from the other array. |
+| `first()` | Retrieve the first element. |
+| `last()` | Retrieve the final element. |
+| `intersection(otherArray)` | Find elements shared with another array. |
+| `isEmpty()` | Check whether the array is empty or missing. |
+| `isNotEmpty()` | Check whether the array has elements. |
+| `max()` | Find the largest number. |
+| `min()` | Find the smallest number. |
+| `mergeIntoObject(otherArray)` | Combine arrays of objects into a single object. |
+| `pluck(...keys)` | Extract values of specified properties from objects. |
+| `randomItem()` | Select a random element. |
+| `removeDuplicates(keys?)` | Deduplicate, optionally using object properties. |
+| `renameKeys(from, to, ...)` | Rename properties in the array's objects. |
+| `smartJoin(keyField, nameField)` | Build one object from key-value records. |
+| `sum()` | Add numeric elements together. |
+| `toJsonString()` | Serialize an array as JSON. |
+| `union(otherArray)` | Combine arrays and eliminate duplicates. |
+| `unique()` | Eliminate duplicate elements. |
+
+[Official Array documentation](https://docs.n8n.io/code/builtin/data-transformation-functions/arrays/)
+
+### 3. Object
+
+| Method | Description |
+|---|---|
+| `compact()` | Recursively remove empty fields; nested arrays may become index-keyed objects. |
+| `hasField(key)` | Check for a top-level property. |
+| `isEmpty()` | Check whether the object has no keys or is missing. |
+| `isNotEmpty()` | Check whether the object contains properties. |
+| `keepFieldsContaining(value)` | Retain properties whose string values contain the given text. |
+| `keys()` | Retrieve property names as an array. |
+| `values()` | Retrieve property values as an array. |
+| `merge(otherObject)` | Combine objects, preserving the original object's values on conflicts. |
+| `removeField(key)` | Delete a named property. |
+| `removeFieldsContaining(value)` | Remove properties whose string values contain the given text. |
+| `toJsonString()` | Serialize an object as JSON. |
+| `urlEncode()` | Generate a URL query parameter string using top-level fields. |
+
+The instance methods `keys()` and `values()` are n8n extensions; JavaScript supplies static equivalents.
+
+[Official Object documentation](https://docs.n8n.io/code/builtin/data-transformation-functions/objects/)
+
+### 4. Number
+
+| Method | Description |
+|---|---|
+| `abs()` | Return the absolute value. |
+| `ceil()` | Round upward to an integer. |
+| `floor()` | Round downward to an integer. |
+| `round(decimalPlaces?)` | Round to the specified decimal precision. |
+| `format(locale?, options?)` | Format a number according to locale and options, including currency. |
+| `isEmpty()` | Check for zero, NaN, null or undefined. |
+| `isNotEmpty()` | Check for a nonzero, non-NaN numeric value. |
+| `isEven()` | Check whether an integer is even. |
+| `isOdd()` | Check whether an integer is odd. |
+| `isInteger()` | Check whether the value is a whole number. |
+| `toBoolean()` | Convert a number to a boolean. |
+| `toDateTime(format?)` | Convert a numeric timestamp into Luxon DateTime. |
+
+[Official Number documentation](https://docs.n8n.io/code/builtin/data-transformation-functions/numbers/)
+
+### 5. Boolean
+
+| Method | Description |
+|---|---|
+| `isEmpty()` | Check for false or missing data. |
+| `isNotEmpty()` | Check for true. |
+| `toNumber()` | Convert true to 1 and false to 0. |
+
+[Official Boolean documentation](https://docs.n8n.io/code/builtin/data-transformation-functions/booleans/)
+
+### 6. Date (JavaScript)
+
+| Method | Description |
+|---|---|
+| `toDateTime()` | Convert a JavaScript Date into a Luxon DateTime. |
+
+[Official Date documentation](https://docs.n8n.io/code/builtin/data-transformation-functions/dates/)
+
+### 7. DateTime (Luxon extensions)
+
+| Method | Description |
+|---|---|
+| `diffTo(otherDateTime, unit)` | Calculate the interval until another date in the specified units. |
+| `diffToNow(unit)` | Calculate the interval until the current time. |
+| `extract(unit?)` | Retrieve a date or time component as a number. |
+| `format(pattern)` | Format a date using a specified pattern. |
+| `isBetween(start, end)` | Check whether a date falls between two moments. |
+| `isEmpty()` | Check for missing date data. |
+| `isNotEmpty()` | Check for existing date data. |
+| `plus(amount, unit)` | Add a time interval using n8n's extended two-argument signature. |
+| `minus(amount, unit)` | Subtract a time interval using n8n's extended two-argument signature. |
+
+Native Luxon methods such as `setZone()`, `startOf()`, `endOf()`, `toISO()` and `toFormat()` are not n8n-specific. In the Code node, use native Luxon's duration-object signature for plus/minus.
+
+[Official DateTime documentation](https://docs.n8n.io/build/work-with-data/transform-data/expression-reference/datetime.md)
+
+### 8. Global utility functions
+
+| Function | Description |
+|---|---|
+| `$if(condition, trueValue, falseValue)` | Select a value based on a condition. |
+| `$ifEmpty(value, fallback)` | Return a fallback for null, undefined, empty text, empty arrays or empty objects. |
+| `$max(...numbers)` | Find the highest number. |
+| `$min(...numbers)` | Find the lowest number. |
+| `$jmespath(object, expression)` | Query structured JSON with JMESPath. |
+| `$fromAI(key, description?, type?, defaultValue?)` | Let an AI agent provide a supported tool parameter. |
+| `$getWorkflowStaticData(type)` | Access workflow- or node-scoped static data; changes persist for successful active executions, not manual tests. |
+| `numberList(start, end)` | Generate a sequence of integers. |
+
+[Official built-in shortcuts](https://docs.n8n.io/build/code-in-n8n/use-built-in-shortcuts.md)
+
+### 9. Global variables
+
+| Variable | Description |
+|---|---|
+| `$json` | JSON data of the current item. |
+| `$binary` | Binary data of the current item. |
+| `$input` | Current node's incoming data. |
+| `$itemIndex` | Current item's zero-based index. |
+| `$runIndex` | Current node run index. |
+| `$now` | Current DateTime in the workflow time zone. |
+| `$today` | Beginning of the current day in the applicable time zone. |
+| `$env` | Instance environment variables, where permitted. |
+| `$vars` | Custom n8n variables. |
+| `$secrets` | External secrets accessible from supported credential fields. |
+| `$workflow` | Workflow metadata. |
+| `$execution` | Execution metadata. |
+| `$prevNode` | Previous node metadata. |
+| `$nodeVersion` | Current node version. |
+| `$version` | Node version in supported expression contexts. |
+| `$parameter` | Current node configuration parameters. |
+
+[Official root expression reference](https://docs.n8n.io/build/work-with-data/transform-data/expression-reference/root.md)
+
+### 10. Node input and output methods
+
+| Method or property | Description |
+|---|---|
+| `$input.all()` | Retrieve every incoming item. |
+| `$input.first()` | Retrieve the first incoming item. |
+| `$input.last()` | Retrieve the final incoming item. |
+| `$input.item` | Retrieve the current incoming item. |
+| `$input.params` | Access parameters associated with the input. |
+| `$('Node').all()` | Retrieve all output items from a named node. |
+| `$('Node').first()` | Retrieve its first output item. |
+| `$('Node').last()` | Retrieve its final output item. |
+| `$('Node').item` | Retrieve the corresponding linked output item. |
+| `$('Node').itemMatching(index)` | Find the linked source item for a given current input index. |
+| `$('Node').isExecuted` | Check whether the referenced node has executed. |
+| `$('Node').params` | Access the referenced node's parameters. |
+
+[Official node input reference](https://docs.n8n.io/code/builtin/current-node-input/) · [Official node output reference](https://docs.n8n.io/code/builtin/output-other-nodes/)
+
+### 11. Execution and workflow properties
+
+| Method or property | Description |
+|---|---|
+| `$execution.id` | Unique execution identifier. |
+| `$execution.mode` | Test or production execution mode. |
+| `$execution.resumeUrl` | Webhook URL for resuming a waiting workflow. |
+| `$execution.resumeFormUrl` | Form URL for resuming a waiting workflow. |
+| `$execution.customData.get(key)` | Retrieve a custom execution metadata value. |
+| `$execution.customData.getAll()` | Retrieve all custom execution metadata. |
+| `$execution.customData.set(key, value)` | Store a custom execution metadata value. |
+| `$execution.customData.setAll(object)` | Store multiple custom execution metadata values. |
+| `$workflow.id` | Workflow identifier. |
+| `$workflow.name` | Workflow name. |
+| `$workflow.active` | Workflow activation status. |
+| `$prevNode.name` | Previous node name. |
+| `$prevNode.outputIndex` | Output connector index of the preceding node. |
+| `$prevNode.runIndex` | Execution index of the preceding node. |
+
+[Official n8n metadata reference](https://docs.n8n.io/code/builtin/n8n-metadata/)
+
+### 12. HTTP Request variables
+
+Available in supported HTTP Request node expressions, especially pagination.
+
+| Variable or property | Description |
+|---|---|
+| `$pageCount` | Number of fetched pages. |
+| `$request` | HTTP request data. |
+| `$response` | HTTP response data. |
+| `$response.body` | Response payload. |
+| `$response.headers` | Response headers. |
+| `$response.statusCode` | HTTP status code. |
+| `$response.statusMessage` | HTTP status message. |
+
+[Official HTTP node reference](https://docs.n8n.io/code/builtin/http-node-variables/)
+
+### 13. Item properties
+
+| Property | Description |
+|---|---|
+| `item.json` | Structured JSON data of an n8n item. |
+| `item.binary` | Binary data associated with that item. |
+
+[Official item reference](https://docs.n8n.io/build/work-with-data/transform-data/expression-reference/item.md)
+
+### 14. Binary file properties
+
+| Property | Description |
+|---|---|
+| `directory` | Storage directory, when available. |
+| `fileExtension` | File extension. |
+| `fileName` | File name, including extension. |
+| `fileSize` | Human-readable file size. |
+| `fileType` | General file type, such as image. |
+| `id` | Binary storage identifier, when available. |
+| `mimeType` | MIME type of the file contents. |
+
+[Official binary file reference](https://docs.n8n.io/build/work-with-data/transform-data/expression-reference/binaryfile.md)
+
+---
+
+### Reference and compatibility
+
+- [Complete n8n expression reference](https://docs.n8n.io/build/work-with-data/transform-data/expression-reference.md)
+- [Built-in shortcuts and Code node compatibility](https://docs.n8n.io/build/code-in-n8n/use-built-in-shortcuts.md)
+
+This cheat sheet summarizes documented public expression extensions and common workflow helpers, not every internal or node-specific API.
+
+
 ## PRD and BRD
 
 RD (Product Requirements Document) or BRD (Business Requirement Document)D  are a techinical document used to define the flow scope based on the product or business.
@@ -287,6 +559,7 @@ Webhook → Identify user → Load memory → Generate response → Send reply �
 - At working with JSON in N8N, use "JSON" global keyword to manipulate and transform data effectively using the Javscript functions available within the workflow nodes, and use "{{$node['NodeName'].json}}" to reference and extract specific nodes as needed.
 - At manipulating JSON data in N8N, always ensure you are referencing the correct node and the correct data type. Check the JSON visually and use the correct operations to access and transform the data as needed (Number(), String(), Array(), Object(), and Boolean()).
 - At working with the Code node, keep in mind that only an array of items can be returned as output. Ensure that your code returns an array of objects, where each object represents an item with its respective JSON data. For example: `return [{ json: { key: 'value' } }];`. You can not return a single object or any other data type directly; it must always be wrapped in an array of items.
+- N8n has a lot of built-in functions that extend the capabilities of JavaScript within workflows, allowing you to manipulate strings, arrays, objects, and other data types efficiently without writing extensive custom code.
 
 ### Human attendence flow
 
