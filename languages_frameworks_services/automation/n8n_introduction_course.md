@@ -109,6 +109,24 @@
 - **Summarization Chain**: Summarize long pieces of text, documents, binary data, or other content using AI models. Use it when you need to condense information into shorter, coherent chunks to generate summaries within the workflow.
 - **Question and Answer Chain**: Use AI models to answer questions based on provided context or knowledge. Use it when you need to generate responses to specific queries within the workflow. Its generally used with a vector database or a knowledge base to provide accurate answers.
 
+## Types of memories in N8N
+# n8n AI Agent Memory Nodes
+
+| Memory node | Storage | Persistence | Recommended use | Main parameters | Advantages | Disadvantages |
+|---|---|---|---|---|---|---|
+| **Simple Memory (Window Buffer Memory)** | n8n process memory (RAM) | Temporary; may be lost on restart | Prototyping, learning, simple chatbots | Session Key; Context Window Length | Easy configuration; no external infrastructure; fast access; no additional service costs | No guaranteed persistence; unsuitable for queue mode; limited scalability |
+| **Redis Chat Memory** | Redis database | Configurable through TTL and persistence settings | WhatsApp agents, customer support, high-volume conversational agents | Session Key; Session Time To Live (TTL); Context Window Length | Very low latency; automatic session expiration; horizontal scalability; distributed workflow compatibility | Requires Redis infrastructure; RAM consumption; durability depends on configuration |
+| **Postgres Chat Memory** | PostgreSQL database table | Persistent | Production agents, commercial agents, auditing, historical conversation storage | Session Key; Table Name; Context Window Length | Durable storage; SQL queries; reporting; backups; Supabase compatibility; distributed workflow compatibility | Requires database infrastructure; generally slower than Redis; requires a data retention strategy |
+| **MongoDB Chat Memory** | MongoDB document collection | Persistent | Document-oriented applications, distributed agents, applications already using MongoDB | Session Key; Collection Name; Database Name; Context Window Length | Flexible document storage; horizontal scalability; persistent history; managed hosting available | Requires MongoDB infrastructure; additional operational complexity if already using PostgreSQL |
+| **Xata Memory** | Xata managed database service | Persistent | Applications requiring managed cloud-based conversation storage | Session ID; Context Window Length | Managed infrastructure; persistent storage; reduced database administration | External provider dependency; potential subscription costs; vendor lock-in |
+**Memory node** | Recommended use | Main parameters | Advantages | Disadvantages |
+|---|---|---|---|---|---|---|
+| **Chat Memory Manager** | Connected memory provider | Depends on the connected provider | Conversation management, memory summarization, context injection, memory cleanup | Operation Mode; Insert Mode; Delete Mode; Chat Messages; Messages Count; Simplify Output | Retrieve, insert, replace and delete messages; granular memory control; custom memory management strategies | Requires a connected memory provider; additional workflow complexity; potential accidental memory deletion |
+
+> **Note:** Chat Memory Manager is not an independent memory provider. It manipulates the contents of an existing memory provider.
+
+> **Important:** Context Window Length limits the number of previous interactions provided to the LLM. It does not necessarily delete older messages from the underlying database.
+
 ## Running N8N locally with Ngrok
 
 1. Download the n8n official image running the command `docker pull n8nio/n8n`
@@ -560,6 +578,9 @@ Webhook → Identify user → Load memory → Generate response → Send reply �
 - At manipulating JSON data in N8N, always ensure you are referencing the correct node and the correct data type. Check the JSON visually and use the correct operations to access and transform the data as needed (Number(), String(), Array(), Object(), and Boolean()).
 - At working with the Code node, keep in mind that only an array of items can be returned as output. Ensure that your code returns an array of objects, where each object represents an item with its respective JSON data. For example: `return [{ json: { key: 'value' } }];`. You can not return a single object or any other data type directly; it must always be wrapped in an array of items.
 - N8n has a lot of built-in functions that extend the capabilities of JavaScript within workflows, allowing you to manipulate strings, arrays, objects, and other data types efficiently without writing extensive custom code.
+- Use the Recursive Text Splitter node to break larger text into smaller chunks and provide more accurate data responses.
+- If possible format the original PDF base file removing images and unnecessary elements to simplify text extraction and improve processing accuracy.
+- Use the node Answer Questions with Vector Store to connect your conversational agent to a vector store created previously, enabling it to retrieve relevant information and provide accurate responses based on the stored data.
 
 ### Human attendence flow
 
